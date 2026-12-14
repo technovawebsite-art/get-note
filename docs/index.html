@@ -61,8 +61,8 @@ details{margin:12px 0;padding:13px;border:1px solid #e4ede8;border-radius:15px}s
 <dialog id="chat"><header><button id="groups" aria-label="Retour aux discussions" hidden>←</button><h2>Discussions</h2><button id="leave">Notes</button></header>
 <section id="lobby"><label>Ton pseudo<input id="nick" placeholder="Choisis ton pseudo" maxlength="24" autocomplete="off"></label>
 <div id="rooms"></div>
-<details id="newRoom"><summary>＋ Nouveau groupe</summary><label>Nom du groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><button id="create">Créer le groupe</button></details>
-<details id="joinRoom"><summary>Rejoindre avec une invitation</summary><label>Invitation<input id="invite" type="password" placeholder="Colle le code du groupe" autocomplete="off"></label><button id="join">Rejoindre</button></details>
+<details id="newRoom"><summary>＋ Nouveau groupe</summary><label>Nom du groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><label>Code choisi par le créateur<input id="chosen" minlength="8" maxlength="16" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="8 à 16 lettres et chiffres"></label><small>Mélange lettres et chiffres. Les majuscules comptent. Évite les mots faciles et tes mots de passe personnels.</small><br><br><button id="create">Créer le groupe</button></details>
+<details id="joinRoom"><summary>Rejoindre avec une invitation</summary><label>Invitation<input id="invite" type="password" autocapitalize="none" spellcheck="false" placeholder="Code du groupe" autocomplete="off"></label><button id="join">Rejoindre</button></details>
 <small>Les invitations restent sur ce navigateur. Toute personne ayant le code peut lire et écrire dans le groupe. Les pseudos ne sont pas vérifiés.</small></section>
 <section hidden id="thread"><div id="tools"><div id="inviteBlock"><strong>Code privé du groupe</strong><code id="roomCode"></code></div><button id="copy">Copier</button><button id="forget">Oublier le groupe</button></div>
 <div id="feed" aria-live="polite"></div><form id="msg"><input id="line" required maxlength="1200" autocomplete="off" placeholder="Message" aria-label="Message"><button aria-label="Envoyer">➤</button></form></section><div id="err" role="status"></div></dialog>
@@ -74,35 +74,42 @@ try{saved=JSON.parse(localStorage.getItem('notes.groups.v1')||'{}');el('nick').v
 function persist(){try{localStorage.setItem('notes.groups.v1',JSON.stringify(saved));localStorage.setItem('notes.name',el('nick').value.trim())}catch{err.textContent='Sauvegarde locale indisponible. Garde ton invitation.'}}
 function lobby(){
 active=null;el("roomCode").textContent="";epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Discussions';el('groups').hidden=true;el('newRoom').open=false;el('joinRoom').open=false
-el('rooms').replaceChildren();el('feed').replaceChildren();el('invite').value='';el('line').value=''
+el('rooms').replaceChildren();el('feed').replaceChildren();el('invite').value='';el('chosen').value='';el('line').value=''
 for(const [code,name] of Object.entries(saved)){let b=document.createElement('button');b.dataset.avatar=name.slice(0,2).toUpperCase();b.textContent=name;b.onclick=()=>openRoom(code,false,name);el('rooms').append(b)}
 }
 el('lookup').onsubmit=e=>{e.preventDefault();if(el('q').value.trim()==='57wat'){el('q').value='';el('q').dispatchEvent(new Event('input'));el('q').blur();lobby();d.showModal()}}
 el('leave').onclick=()=>d.close();d.onclose=lobby;el('groups').onclick=lobby
 async function rpc(a,op,body=null){
 const r=await fetch('https://uamkykrlipysxuctkdju.supabase.co/rest/v1/rpc/note_room',{method:'POST',headers:{apikey:'sb_publishable_TXr75qMDOonlqfddM95pmw_Yy4nyf3m','Content-Type':'application/json'},body:JSON.stringify({ticket:a.ticket,op,body})})
+if(r.status===409&&op==='create')throw Error('Ce code est déjà pris. Choisis-en un autre.')
 if(!r.ok)throw Error('Échec de la connexion au groupe. Vérifie le code ou réessaie.')
 return r.json()
+}
+async function roomBytes(code,create){
+if(!create&&/^[a-f0-9]{64}$/.test(code))return Uint8Array.from(code.match(/../g),v=>parseInt(v,16))
+if(!/^[A-Za-z0-9]{8,16}$/.test(code)||!/[0-9]/.test(code)||!/[A-Za-z]/.test(code))throw Error('Utilise 8 à 16 caractères avec au moins une lettre et un chiffre, sans espace ni accent.')
+const material=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits'])
+return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('get-note:uamkykrlipysxuctkdju:rooms:v2'),iterations:600000,hash:'SHA-256'},material,256))
 }
 async function openRoom(code,create,name){
 const nick=el('nick').value.trim();if(!nick||!name){err.textContent='Indique ton pseudo et le nom du nouveau groupe si nécessaire.';return}
 const turn=++epoch;err.textContent='Connexion…'
 try{
-if(!/^[a-f0-9]{64}$/.test(code))throw Error('Code invalide.')
-const bytes=Uint8Array.from(code.match(/../g),v=>parseInt(v,16)),key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
+const bytes=await roomBytes(code,create)
+const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
 const ticket=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
 let sender=crypto.randomUUID();try{const k='notes.sender.'+ticket;sender=localStorage.getItem(k)||sender;localStorage.setItem(k,sender)}catch{}
 let a={key,ticket,nick,code,name,last:-1,sender}
 let rows=await rpc(a,create?'create':'read')
 if(epoch!==turn)return
-active=a;el("roomCode").textContent=code;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value=''
+active=a;el("roomCode").textContent=code;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value='';el('chosen').value=''
 el('groups').hidden=false;el('lobby').hidden=true;el('thread').hidden=false;d.querySelector('h2').textContent=name
 await render(a,rows)
 }catch(e){if(epoch===turn)err.textContent=e.message}
 }
 function hex(arr){return Array.from(arr,v=>v.toString(16).padStart(2,'0')).join('')}
-el('create').onclick=()=>openRoom(hex(crypto.getRandomValues(new Uint8Array(32))),true,el('groupName').value.trim())
-el('join').onclick=()=>{let c=el('invite').value.trim();openRoom(c,false,saved[c]||'Groupe '+c.slice(0,5))}
+el('create').onclick=()=>openRoom(el('chosen').value.trim(),true,el('groupName').value.trim())
+el('join').onclick=()=>{let c=el('invite').value.trim();openRoom(c,false,Object.hasOwn(saved,c)?saved[c]:'Groupe '+(Object.keys(saved).length+1))}
 el('forget').onclick=()=>{if(confirm('Oublier ce groupe ? Le code sera nécessaire pour revenir.')){delete saved[active.code];lobby();persist()}}
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(active.code);err.textContent='Invitation copiée. Partage-la en privé.'}catch{prompt('Copie cette invitation privée',active.code)}}
 async function render(a,rows){
