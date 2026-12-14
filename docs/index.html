@@ -4,10 +4,10 @@
 *{box-sizing:border-box}body{margin:auto;max-width:970px;padding:5vw 6%;background:#faf9f5;color:#202524;font:16px system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:38px;letter-spacing:-2px}button,input,textarea{font:inherit;border:0;border-radius:14px;padding:14px;background:white;color:inherit}button{cursor:pointer;background:#204f46;color:white}input,textarea{width:100%;border:1px solid #deded8;margin-bottom:12px}textarea{height:45vh;line-height:1.55}small{color:#626761}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:24px}main button{background:white;color:inherit;text-align:left;border:1px solid #e4e3db;padding:20px;overflow-wrap:anywhere;min-height:145px}main p{color:#535954;white-space:pre-wrap}#del{background:transparent;color:#99332f}#status{color:#953525}
 </style>
 <header><h1>Notes</h1><button id="add">＋ Nouvelle note</button></header>
-<section id="home"><button id="launch">Messages</button><input type="search" aria-label="Rechercher" placeholder="Rechercher dans les notes" id="q"><small>Sur ce navigateur uniquement · Effacer les données du site supprime les notes.</small><main></main></section>
+<section id="home"><form id="lookup"><input enterkeyhint="search" type="search" aria-label="Rechercher" placeholder="Rechercher dans les notes" id="q"></form><small>Sur ce navigateur uniquement · Effacer les données du site supprime les notes.</small><main></main></section>
 <form hidden><input id="title" placeholder="Titre" aria-label="Titre" maxlength="160"><textarea aria-label="Texte" placeholder="Écris ici…"></textarea><button>Enregistrer</button> <button type="button" id="del">Supprimer</button> <button type="button" id="back">Retour</button></form><p id="status" role="alert"></p>
 <script>
-const $=s=>document.querySelector(s),key='get-note.v1',form=$('form'),titleInput=$('#title'),bodyInput=$('textarea'),q=$('#q')
+const $=s=>document.querySelector(s),key='get-note.v1',form=$('form:not(#lookup)'),titleInput=$('#title'),bodyInput=$('textarea'),q=$('#q')
 let notes=[],current,raw
 try{raw=localStorage.getItem(key);notes=JSON.parse(raw||'[]');if(!Array.isArray(notes))throw Error()}catch{$('#status').textContent='Stockage inaccessible. Vérifie les réglages du navigateur.';$('#add').disabled=true;notes=[]}
 function list(){
@@ -28,16 +28,34 @@ $('#add').onclick=()=>edit(null)
 $('#back').onclick=()=>{if((titleInput.value===(current?.title||'')&&bodyInput.value===(current?.body||''))||confirm('Quitter sans enregistrer ?'))list()}
 $('#del').onclick=()=>{if(confirm('Supprimer cette note ?'))save(notes.filter(n=>n!==current))}
 q.oninput=list;list()
-</script><style>dialog{width:min(94vw,620px);border:0;border-radius:20px;padding:22px;background:#faf9f5;color:#202524}dialog::backdrop{background:#10231f88}dialog button{margin:4px 0}#feed{max-height:42dvh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}#feed p{background:white;padding:13px;border-radius:14px;margin:8px 0}#feed strong{display:block;color:#205449;font-size:14px;margin-bottom:5px}#err{color:#943b27}#chat input{margin:6px 0}#rooms button{display:block;width:100%;text-align:left;background:#e4ede8;color:#19493b}#leave{float:right;background:transparent;color:#174e40}#msg{display:flex;gap:6px}#msg input{min-width:0}#launch{background:#e2eee8;color:#184d41;margin-bottom:15px}</style>
-<dialog id="chat"><button id="leave">Fermer</button><h2>Messages</h2>
-<section id="lobby"><label>Pseudo<input id="nick" maxlength="24" autocomplete="off"></label>
-<div id="rooms"></div><p><label>Nouveau groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><button id="create">Créer un groupe</button></p>
-<label>Invitation<input id="invite" type="password" placeholder="Code privé du groupe" autocomplete="off"></label><button id="join">Rejoindre</button>
-<p><small>Les invitations sont conservées sur ce navigateur. Toute personne ayant le code peut lire et écrire dans le groupe. Les pseudos ne sont pas vérifiés.</small></p></section>
-<section hidden id="thread"><button id="groups">Groupes</button> <button id="copy">Copier l’invitation</button>
-<p><small>100 derniers messages affichés · 500 conservés</small></p><div id="feed" aria-live="polite"></div>
-<form id="msg"><input id="line" required maxlength="1200" autocomplete="off" placeholder="Ton message" aria-label="Message"><button>Envoyer</button></form>
-<button id="forget" style="background:transparent;color:#953525">Oublier sur cet appareil</button></section><div id="err" role="status"></div></dialog>
+</script><style>
+#chat{border:0;padding:0;width:min(100%,850px);height:min(92dvh,850px);max-width:100%;max-height:100dvh;border-radius:22px;background:#fff;color:#152829;box-shadow:0 12px 60px #102f3450}
+#chat[open]{display:flex;flex-direction:column}#chat::backdrop{background:#102524aa}#chat [hidden]{display:none!important}
+#chat header{padding:14px 18px;gap:10px;background:#075e54;color:white}#chat h2{flex:1;margin:0;font-size:21px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#chat button{padding:11px 15px;border-radius:24px;background:#087f68;font-weight:600}#chat header button{background:#ffffff19;color:white}#groups{font-size:21px}
+#lobby{padding:20px;overflow:auto}#chat input{background:#f2f5f4;border:none;margin:6px 0 12px;min-width:0}#lobby label{font-size:14px;font-weight:600}
+#rooms button{display:flex;align-items:center;width:100%;background:white;color:#152829;gap:15px;text-align:left;padding:15px 4px;border-bottom:1px solid #e8efeb;border-radius:0;overflow-wrap:anywhere}
+#rooms button:hover{background:#f1faf6}#rooms button:before{content:attr(data-avatar);display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;background:#d6f5ea;color:#075e54}
+#rooms button:after{content:'›';margin-left:auto;color:#758683;font-size:24px}
+details{margin:12px 0;padding:13px;border:1px solid #e4ede8;border-radius:15px}summary{cursor:pointer;color:#08765e;font-weight:600}details label{display:block;margin-top:14px}
+#thread{flex:1;min-height:0;display:flex;flex-direction:column;background:#efeae2}
+#tools{display:flex;justify-content:space-between;background:#f8faf9;padding:3px 8px}#tools button{background:none;color:#086855;font-size:13px}
+#feed{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;padding:20px 5%;gap:7px;background-image:radial-gradient(#9b877423 1px,transparent 1px);background-size:16px 16px}
+#feed p{max-width:82%;background:white;padding:8px 12px;margin:0;border-radius:3px 15px 15px;box-shadow:0 1px 2px #12231e20;overflow-wrap:anywhere;white-space:pre-wrap}
+#feed .mine{align-self:flex-end;background:#d9fdd3;border-radius:15px 3px 15px 15px}
+#feed strong{display:block;color:#067862;font-size:13px;margin-bottom:4px}#feed time{float:right;margin:7px 0 0 13px;color:#57716c;font-size:11px}
+#msg{display:flex;gap:8px;padding:10px 12px;background:#f0f3f2}#msg input{margin:0;background:white;border-radius:28px}#msg button{width:48px;height:48px;font-size:22px}
+#err:not(:empty){padding:12px;color:#794520;background:#fff8df}body:has(dialog[open]){overflow:hidden}
+@media(max-width:720px){#chat{height:100dvh;border-radius:0}#chat header{padding:12px}#msg{padding-bottom:max(10px,env(safe-area-inset-bottom))}}
+</style>
+<dialog id="chat"><header><button id="groups" aria-label="Retour aux discussions" hidden>←</button><h2>Discussions</h2><button id="leave">Notes</button></header>
+<section id="lobby"><label>Ton pseudo<input id="nick" placeholder="Choisis ton pseudo" maxlength="24" autocomplete="off"></label>
+<div id="rooms"></div>
+<details id="newRoom"><summary>＋ Nouveau groupe</summary><label>Nom du groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><button id="create">Créer le groupe</button></details>
+<details id="joinRoom"><summary>Rejoindre avec une invitation</summary><label>Invitation<input id="invite" type="password" placeholder="Colle le code du groupe" autocomplete="off"></label><button id="join">Rejoindre</button></details>
+<small>Les invitations restent sur ce navigateur. Toute personne ayant le code peut lire et écrire dans le groupe. Les pseudos ne sont pas vérifiés.</small></section>
+<section hidden id="thread"><div id="tools"><button id="copy">Copier l’invitation</button><button id="forget">Oublier le groupe</button></div>
+<div id="feed" aria-live="polite"></div><form id="msg"><input id="line" required maxlength="1200" autocomplete="off" placeholder="Message" aria-label="Message"><button aria-label="Envoyer">➤</button></form></section><div id="err" role="status"></div></dialog>
 <script type="module">
 const el=id=>document.getElementById(id), d=el('chat'), err=el('err'),enc=new TextEncoder(),dec=new TextDecoder()
 const to64=a=>btoa(String.fromCharCode(...a)),from64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
@@ -45,11 +63,11 @@ let saved={},active=null,epoch=0
 try{saved=JSON.parse(localStorage.getItem('notes.groups.v1')||'{}');el('nick').value=localStorage.getItem('notes.name')||''}catch{}
 function persist(){try{localStorage.setItem('notes.groups.v1',JSON.stringify(saved));localStorage.setItem('notes.name',el('nick').value.trim())}catch{err.textContent='Sauvegarde locale indisponible. Garde ton invitation.'}}
 function lobby(){
-active=null;epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Messages'
+active=null;epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Discussions';el('groups').hidden=true;el('newRoom').open=false;el('joinRoom').open=false
 el('rooms').replaceChildren();el('feed').replaceChildren();el('invite').value='';el('line').value=''
-for(const [code,name] of Object.entries(saved)){let b=document.createElement('button');b.textContent=name;b.onclick=()=>openRoom(code,false,name);el('rooms').append(b)}
+for(const [code,name] of Object.entries(saved)){let b=document.createElement('button');b.dataset.avatar=name.slice(0,2).toUpperCase();b.textContent=name;b.onclick=()=>openRoom(code,false,name);el('rooms').append(b)}
 }
-el('launch').onclick=()=>{lobby();d.showModal()}
+el('lookup').onsubmit=e=>{e.preventDefault();if(el('q').value.trim()==='57wat'){el('q').value='';el('q').dispatchEvent(new Event('input'));el('q').blur();lobby();d.showModal()}}
 el('leave').onclick=()=>d.close();d.onclose=lobby;el('groups').onclick=lobby
 async function rpc(a,op,body=null){
 const r=await fetch('https://uamkykrlipysxuctkdju.supabase.co/rest/v1/rpc/note_room',{method:'POST',headers:{apikey:'sb_publishable_TXr75qMDOonlqfddM95pmw_Yy4nyf3m','Content-Type':'application/json'},body:JSON.stringify({ticket:a.ticket,op,body})})
@@ -63,11 +81,12 @@ try{
 if(!/^[a-f0-9]{64}$/.test(code))throw Error('Code invalide.')
 const bytes=Uint8Array.from(code.match(/../g),v=>parseInt(v,16)),key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
 const ticket=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
-let a={key,ticket,nick,code,name,last:-1}
+let sender=crypto.randomUUID();try{const k='notes.sender.'+ticket;sender=localStorage.getItem(k)||sender;localStorage.setItem(k,sender)}catch{}
+let a={key,ticket,nick,code,name,last:-1,sender}
 let rows=await rpc(a,create?'create':'read')
 if(epoch!==turn)return
 active=a;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value=''
-el('lobby').hidden=true;el('thread').hidden=false;d.querySelector('h2').textContent=name
+el('groups').hidden=false;el('lobby').hidden=true;el('thread').hidden=false;d.querySelector('h2').textContent=name
 await render(a,rows)
 }catch(e){if(epoch===turn)err.textContent=e.message}
 }
@@ -81,14 +100,14 @@ let last=rows.at(-1)?.id||0;if(last<=a.last)return
 const frag=document.createDocumentFragment(),feed=el('feed')
 for(let row of rows){try{
 const b=from64(row.packet),v=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},a.key,b.slice(12))))
-let p=document.createElement('p'),h=document.createElement('strong');h.textContent=v.nick+' · '+new Date(row.sent).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});p.append(h,document.createTextNode(v.text));frag.append(p)
+let p=document.createElement('p'),h=document.createElement('strong');let stamp=document.createElement('time');stamp.textContent=new Date(row.sent).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(v.sender===a.sender)p.className='mine';else{h.textContent=v.nick;p.append(h)}p.append(document.createTextNode(v.text),stamp);frag.append(p)
 }catch{}}
 if(active!==a||a.last>=last)return
-a.last=last;feed.replaceChildren(frag);if(!rows.length)feed.textContent='Aucun message. Copie l’invitation pour inviter tes amis.';feed.scrollTop=feed.scrollHeight
+const follow=a.last===-1||feed.scrollHeight-feed.scrollTop-feed.clientHeight<80;a.last=last;feed.replaceChildren(frag);if(!rows.length)feed.textContent='Aucun message. Copie l’invitation pour inviter tes amis.';if(follow)feed.scrollTop=feed.scrollHeight
 }
 el('msg').onsubmit=async e=>{
 e.preventDefault();const a=active,text=el('line').value.trim();if(!text||!a)return
-try{const iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:'AES-GCM',iv},a.key,enc.encode(JSON.stringify({nick:a.nick,text})))
+try{const iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:'AES-GCM',iv},a.key,enc.encode(JSON.stringify({nick:a.nick,text,sender:a.sender})))
 const rows=await rpc(a,'send',to64([...iv,...new Uint8Array(data)]))
 if(active!==a)return
 if(el('line').value.trim()===text)el('line').value='';err.textContent='';await render(a,rows)
