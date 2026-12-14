@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:auto;max-width:970px;padding:5vw 6%;background:#faf9f5;color:#202524;font:16px system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:38px;letter-spacing:-2px}button,input,textarea{font:inherit;border:0;border-radius:14px;padding:14px;background:white;color:inherit}button{cursor:pointer;background:#204f46;color:white}input,textarea{width:100%;border:1px solid #deded8;margin-bottom:12px}textarea{height:45vh;line-height:1.55}small{color:#626761}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:24px}main button{background:white;color:inherit;text-align:left;border:1px solid #e4e3db;padding:20px;overflow-wrap:anywhere;min-height:145px}main p{color:#535954;white-space:pre-wrap}#del{background:transparent;color:#99332f}#status{color:#953525}
 </style>
 <header><h1>Notes</h1><button id="add">＋ Nouvelle note</button></header>
-<section id="home"><input type="search" aria-label="Rechercher" placeholder="Rechercher dans les notes" id="q"><small>Sur ce navigateur uniquement · Effacer les données du site supprime les notes.</small><main></main></section>
+<section id="home"><button id="launch">Messages</button><input type="search" aria-label="Rechercher" placeholder="Rechercher dans les notes" id="q"><small>Sur ce navigateur uniquement · Effacer les données du site supprime les notes.</small><main></main></section>
 <form hidden><input id="title" placeholder="Titre" aria-label="Titre" maxlength="160"><textarea aria-label="Texte" placeholder="Écris ici…"></textarea><button>Enregistrer</button> <button type="button" id="del">Supprimer</button> <button type="button" id="back">Retour</button></form><p id="status" role="alert"></p>
 <script>
 const $=s=>document.querySelector(s),key='get-note.v1',form=$('form'),titleInput=$('#title'),bodyInput=$('textarea'),q=$('#q')
@@ -28,4 +28,70 @@ $('#add').onclick=()=>edit(null)
 $('#back').onclick=()=>{if((titleInput.value===(current?.title||'')&&bodyInput.value===(current?.body||''))||confirm('Quitter sans enregistrer ?'))list()}
 $('#del').onclick=()=>{if(confirm('Supprimer cette note ?'))save(notes.filter(n=>n!==current))}
 q.oninput=list;list()
+</script><style>dialog{width:min(94vw,620px);border:0;border-radius:20px;padding:22px;background:#faf9f5;color:#202524}dialog::backdrop{background:#10231f88}dialog button{margin:4px 0}#feed{max-height:42dvh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}#feed p{background:white;padding:13px;border-radius:14px;margin:8px 0}#feed strong{display:block;color:#205449;font-size:14px;margin-bottom:5px}#err{color:#943b27}#chat input{margin:6px 0}#rooms button{display:block;width:100%;text-align:left;background:#e4ede8;color:#19493b}#leave{float:right;background:transparent;color:#174e40}#msg{display:flex;gap:6px}#msg input{min-width:0}#launch{background:#e2eee8;color:#184d41;margin-bottom:15px}</style>
+<dialog id="chat"><button id="leave">Fermer</button><h2>Messages</h2>
+<section id="lobby"><label>Pseudo<input id="nick" maxlength="24" autocomplete="off"></label>
+<div id="rooms"></div><p><label>Nouveau groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><button id="create">Créer un groupe</button></p>
+<label>Invitation<input id="invite" type="password" placeholder="Code privé du groupe" autocomplete="off"></label><button id="join">Rejoindre</button>
+<p><small>Les invitations sont conservées sur ce navigateur. Toute personne ayant le code peut lire et écrire dans le groupe. Les pseudos ne sont pas vérifiés.</small></p></section>
+<section hidden id="thread"><button id="groups">Groupes</button> <button id="copy">Copier l’invitation</button>
+<p><small>100 derniers messages affichés · 500 conservés</small></p><div id="feed" aria-live="polite"></div>
+<form id="msg"><input id="line" required maxlength="1200" autocomplete="off" placeholder="Ton message" aria-label="Message"><button>Envoyer</button></form>
+<button id="forget" style="background:transparent;color:#953525">Oublier sur cet appareil</button></section><div id="err" role="status"></div></dialog>
+<script type="module">
+const el=id=>document.getElementById(id), d=el('chat'), err=el('err'),enc=new TextEncoder(),dec=new TextDecoder()
+const to64=a=>btoa(String.fromCharCode(...a)),from64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+let saved={},active=null,epoch=0
+try{saved=JSON.parse(localStorage.getItem('notes.groups.v1')||'{}');el('nick').value=localStorage.getItem('notes.name')||''}catch{}
+function persist(){try{localStorage.setItem('notes.groups.v1',JSON.stringify(saved));localStorage.setItem('notes.name',el('nick').value.trim())}catch{err.textContent='Sauvegarde locale indisponible. Garde ton invitation.'}}
+function lobby(){
+active=null;epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Messages'
+el('rooms').replaceChildren();el('feed').replaceChildren();el('invite').value='';el('line').value=''
+for(const [code,name] of Object.entries(saved)){let b=document.createElement('button');b.textContent=name;b.onclick=()=>openRoom(code,false,name);el('rooms').append(b)}
+}
+el('launch').onclick=()=>{lobby();d.showModal()}
+el('leave').onclick=()=>d.close();d.onclose=lobby;el('groups').onclick=lobby
+async function rpc(a,op,body=null){
+const r=await fetch('https://uamkykrlipysxuctkdju.supabase.co/rest/v1/rpc/note_room',{method:'POST',headers:{apikey:'sb_publishable_TXr75qMDOonlqfddM95pmw_Yy4nyf3m','Content-Type':'application/json'},body:JSON.stringify({ticket:a.ticket,op,body})})
+if(!r.ok)throw Error('Échec de la connexion au groupe. Vérifie le code ou réessaie.')
+return r.json()
+}
+async function openRoom(code,create,name){
+const nick=el('nick').value.trim();if(!nick||!name){err.textContent='Indique ton pseudo et le nom du nouveau groupe si nécessaire.';return}
+const turn=++epoch;err.textContent='Connexion…'
+try{
+if(!/^[a-f0-9]{64}$/.test(code))throw Error('Code invalide.')
+const bytes=Uint8Array.from(code.match(/../g),v=>parseInt(v,16)),key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
+const ticket=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
+let a={key,ticket,nick,code,name,last:-1}
+let rows=await rpc(a,create?'create':'read')
+if(epoch!==turn)return
+active=a;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value=''
+el('lobby').hidden=true;el('thread').hidden=false;d.querySelector('h2').textContent=name
+await render(a,rows)
+}catch(e){if(epoch===turn)err.textContent=e.message}
+}
+function hex(arr){return Array.from(arr,v=>v.toString(16).padStart(2,'0')).join('')}
+el('create').onclick=()=>openRoom(hex(crypto.getRandomValues(new Uint8Array(32))),true,el('groupName').value.trim())
+el('join').onclick=()=>{let c=el('invite').value.trim();openRoom(c,false,saved[c]||'Groupe '+c.slice(0,5))}
+el('forget').onclick=()=>{if(confirm('Oublier ce groupe ? Le code sera nécessaire pour revenir.')){delete saved[active.code];lobby();persist()}}
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(active.code);err.textContent='Invitation copiée. Partage-la en privé.'}catch{prompt('Copie cette invitation privée',active.code)}}
+async function render(a,rows){
+let last=rows.at(-1)?.id||0;if(last<=a.last)return
+const frag=document.createDocumentFragment(),feed=el('feed')
+for(let row of rows){try{
+const b=from64(row.packet),v=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},a.key,b.slice(12))))
+let p=document.createElement('p'),h=document.createElement('strong');h.textContent=v.nick+' · '+new Date(row.sent).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});p.append(h,document.createTextNode(v.text));frag.append(p)
+}catch{}}
+if(active!==a||a.last>=last)return
+a.last=last;feed.replaceChildren(frag);if(!rows.length)feed.textContent='Aucun message. Copie l’invitation pour inviter tes amis.';feed.scrollTop=feed.scrollHeight
+}
+el('msg').onsubmit=async e=>{
+e.preventDefault();const a=active,text=el('line').value.trim();if(!text||!a)return
+try{const iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:'AES-GCM',iv},a.key,enc.encode(JSON.stringify({nick:a.nick,text})))
+const rows=await rpc(a,'send',to64([...iv,...new Uint8Array(data)]))
+if(active!==a)return
+if(el('line').value.trim()===text)el('line').value='';err.textContent='';await render(a,rows)
+}catch{if(active===a)err.textContent='Envoi non confirmé. Attends un instant puis vérifie la conversation.'}}
+setInterval(async()=>{let a=active;if(!a||document.hidden||a.busy)return;a.busy=true;try{await render(a,await rpc(a,'read'));if(active===a&&err.textContent==='Reconnexion…')err.textContent=''}catch{if(active===a)err.textContent='Reconnexion…'}finally{a.busy=false}},3000)
 </script></html>
