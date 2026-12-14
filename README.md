@@ -2,7 +2,7 @@
 
 [Ouvrir Notes](https://technovawebsite-art.github.io/get-note/)
 
-Le dossier docs contient la page GitHub Pages qui intègre le site Base44. Les composants React et les fonctions serveur originales se trouvent dans src. La base de données reste sur Base44. Aucun message ni identifiant d’appareil n’est inclus. Le raccourci de la copie est remplacé par une valeur de démonstration configurable via VITE_NOTES_SHORTCUT. Cette valeur est visible côté client.
+Le dossier docs contient la page GitHub Pages qui redirige vers le site Base44 pour conserver la session du navigateur. Les fonctions serveur ne sont pas exécutées par GitHub Pages. Les composants React et les fonctions serveur originales se trouvent dans src. La base de données reste sur Base44. Aucun message ni identifiant d’appareil n’est inclus. Le raccourci de la copie est remplacé par une valeur de démonstration configurable via VITE_NOTES_SHORTCUT. Cette valeur est visible côté client.
 
 # Base44 App — TanStack Start
 
