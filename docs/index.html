@@ -1,9 +1,31 @@
 <!doctype html>
-<html lang="fr"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notes</title>
-<meta name="robots" content="noindex">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="refresh" content="0;url=https://get-note.base44.app/">
-</head><body><p><a href="https://get-note.base44.app/">Ouvrir Notes</a></p></body></html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Notes</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:970px;padding:5vw 6%;background:#faf9f5;color:#202524;font:16px system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:38px;letter-spacing:-2px}button,input,textarea{font:inherit;border:0;border-radius:14px;padding:14px;background:white;color:inherit}button{cursor:pointer;background:#204f46;color:white}input,textarea{width:100%;border:1px solid #deded8;margin-bottom:12px}textarea{height:45vh;line-height:1.55}small{color:#626761}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-top:24px}main button{background:white;color:inherit;text-align:left;border:1px solid #e4e3db;padding:20px;overflow-wrap:anywhere;min-height:145px}main p{color:#535954;white-space:pre-wrap}#del{background:transparent;color:#99332f}#status{color:#953525}
+</style>
+<header><h1>Notes</h1><button id="add">＋ Nouvelle note</button></header>
+<section id="home"><input type="search" aria-label="Rechercher" placeholder="Rechercher dans les notes" id="q"><small>Sur ce navigateur uniquement · Effacer les données du site supprime les notes.</small><main></main></section>
+<form hidden><input id="title" placeholder="Titre" aria-label="Titre" maxlength="160"><textarea aria-label="Texte" placeholder="Écris ici…"></textarea><button>Enregistrer</button> <button type="button" id="del">Supprimer</button> <button type="button" id="back">Retour</button></form><p id="status" role="alert"></p>
+<script>
+const $=s=>document.querySelector(s),key='get-note.v1',form=$('form'),titleInput=$('#title'),bodyInput=$('textarea'),q=$('#q')
+let notes=[],current,raw
+try{raw=localStorage.getItem(key);notes=JSON.parse(raw||'[]');if(!Array.isArray(notes))throw Error()}catch{$('#status').textContent='Stockage inaccessible. Vérifie les réglages du navigateur.';$('#add').disabled=true;notes=[]}
+function list(){
+form.hidden=true;$('#home').hidden=false;$('#add').hidden=false
+const main=$('main');main.replaceChildren()
+for(const n of notes){
+if(!(n.title+' '+n.body).toLowerCase().includes(q.value.toLowerCase()))continue
+const card=document.createElement('button')
+for(const [tag,text] of [['strong',n.title||'Sans titre'],['p',n.body.slice(0,100)],['small',new Date(n.date).toLocaleDateString('fr-FR')]]){
+let el=document.createElement(tag);el.textContent=text;card.append(el)}
+card.onclick=()=>edit(n);main.append(card)}
+if(!main.childElementCount)main.textContent=q.value?'Aucun résultat':'Crée ta première note avec le bouton ＋.'
+}
+function edit(n){current=n;titleInput.value=n?.title||'';bodyInput.value=n?.body||'';$('#home').hidden=true;$('#add').hidden=true;$('#del').hidden=!n;form.hidden=false;titleInput.focus()}
+function save(next){try{if(localStorage.getItem(key)!==raw)throw Error();let data=JSON.stringify(next);localStorage.setItem(key,data);raw=data;notes=next;$('#status').textContent='';q.value='';list()}catch{$('#status').textContent='Enregistrement impossible. Copie ton texte avant de recharger la page.'}}
+form.onsubmit=e=>{e.preventDefault();save([{title:titleInput.value,body:bodyInput.value,date:Date.now()},...notes.filter(n=>n!==current)])}
+$('#add').onclick=()=>edit(null)
+$('#back').onclick=()=>{if((titleInput.value===(current?.title||'')&&bodyInput.value===(current?.body||''))||confirm('Quitter sans enregistrer ?'))list()}
+$('#del').onclick=()=>{if(confirm('Supprimer cette note ?'))save(notes.filter(n=>n!==current))}
+q.oninput=list;list()
+</script></html>
