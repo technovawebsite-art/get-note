@@ -1,0 +1,44 @@
+{
+  "name": "Note",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Titre de la note"
+    },
+    "content": {
+      "type": "string",
+      "description": "Contenu de la note"
+    },
+    "owner_device_id": {
+      "type": "string",
+      "description": "Appareil propri\u00e9taire de la note"
+    }
+  },
+  "required": [
+    "title",
+    "owner_device_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

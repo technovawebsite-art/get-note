@@ -1,0 +1,44 @@
+{
+  "name": "Device",
+  "type": "object",
+  "properties": {
+    "device_id": {
+      "type": "string",
+      "description": "Identifiant public de l'appareil"
+    },
+    "secret_hash": {
+      "type": "string",
+      "description": "Empreinte du secret de l'appareil (jamais expos\u00e9e)"
+    },
+    "nickname": {
+      "type": "string",
+      "description": "Pseudonyme choisi"
+    }
+  },
+  "required": [
+    "device_id",
+    "secret_hash"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "name": "ChatGroup",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nom du groupe"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "group",
+        "direct"
+      ],
+      "enumColors": [
+        "blue",
+        "gray"
+      ],
+      "default": "group",
+      "description": "Type de conversation"
+    },
+    "join_code": {
+      "type": "string",
+      "description": "Code secret \u00e0 partager pour rejoindre le groupe"
+    },
+    "member_device_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Appareils membres, utilis\u00e9s pour l'acc\u00e8s"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Membres affich\u00e9s dans l'interface"
+    },
+    "last_message": {
+      "type": "string",
+      "description": "Aper\u00e7u du dernier message"
+    },
+    "last_message_at": {
+      "type": "string",
+      "description": "Date du dernier message"
+    },
+    "last_sender_name": {
+      "type": "string",
+      "description": "Auteur du dernier message"
+    }
+  },
+  "required": [
+    "name",
+    "member_device_ids"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

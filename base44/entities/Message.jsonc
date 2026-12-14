@@ -1,0 +1,49 @@
+{
+  "name": "Message",
+  "type": "object",
+  "properties": {
+    "conversation_id": {
+      "type": "string",
+      "description": "Conversation \u00e0 laquelle le message appartient"
+    },
+    "body": {
+      "type": "string",
+      "description": "Contenu du message"
+    },
+    "sender_device_id": {
+      "type": "string",
+      "description": "Appareil de l'auteur"
+    },
+    "sender_name": {
+      "type": "string",
+      "description": "Pseudonyme de l'auteur"
+    }
+  },
+  "required": [
+    "conversation_id",
+    "body",
+    "sender_device_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
