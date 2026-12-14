@@ -29,7 +29,7 @@ $('#back').onclick=()=>{if((titleInput.value===(current?.title||'')&&bodyInput.v
 $('#del').onclick=()=>{if(confirm('Supprimer cette note ?'))save(notes.filter(n=>n!==current))}
 q.oninput=list;list()
 </script><style>
-#chat{border:0;padding:0;width:min(100%,850px);height:min(92dvh,850px);max-width:100%;max-height:100dvh;border-radius:22px;background:#fff;color:#152829;box-shadow:0 12px 60px #102f3450}
+#chat{border:0;padding:0;margin:0;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;border-radius:0;background:#fff;color:#152829;box-shadow:0 12px 60px #102f3450}
 #chat[open]{display:flex;flex-direction:column}#chat::backdrop{background:#102524aa}#chat [hidden]{display:none!important}
 #chat header{padding:14px 18px;gap:10px;background:#075e54;color:white}#chat h2{flex:1;margin:0;font-size:21px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 #chat button{padding:11px 15px;border-radius:24px;background:#087f68;font-weight:600}#chat header button{background:#ffffff19;color:white}#groups{font-size:21px}
@@ -47,6 +47,16 @@ details{margin:12px 0;padding:13px;border:1px solid #e4ede8;border-radius:15px}s
 #msg{display:flex;gap:8px;padding:10px 12px;background:#f0f3f2}#msg input{margin:0;background:white;border-radius:28px}#msg button{width:48px;height:48px;font-size:22px}
 #err:not(:empty){padding:12px;color:#794520;background:#fff8df}body:has(dialog[open]){overflow:hidden}
 @media(max-width:720px){#chat{height:100dvh;border-radius:0}#chat header{padding:12px}#msg{padding-bottom:max(10px,env(safe-area-inset-bottom))}}
+#chat header{padding: max(14px,env(safe-area-inset-top)) 18px 14px}
+#chat #tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 4%;background:#fff;box-shadow:0 2px 6px #002b2420;z-index:1}
+#inviteBlock strong{display:block;color:#07695e;font-size:12px;margin-bottom:4px}
+#roomCode{display:block;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;font:14px/1.45 ui-monospace,monospace;color:#183932}
+#tools #copy{background:#d9f6ec;color:#006954;padding:12px 18px}#tools #forget{color:#954337}
+#chat #feed{min-height:0;padding:24px clamp(14px,7vw,160px)}
+#feed p{max-width:min(82%,680px);line-height:1.45;padding:10px 14px}
+#chat #msg{padding-inline:clamp(10px,4vw,70px);align-items:center}
+#chat #lobby{width:min(100%,840px);margin:0 auto;padding:24px}
+@media(max-width:680px){#chat #tools{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 12px}#inviteBlock{grid-column:1/-1}#roomCode{font-size:13px}#tools #copy,#tools #forget{padding:8px 12px;justify-self:start}#chat #lobby{padding:16px}}
 </style>
 <dialog id="chat"><header><button id="groups" aria-label="Retour aux discussions" hidden>←</button><h2>Discussions</h2><button id="leave">Notes</button></header>
 <section id="lobby"><label>Ton pseudo<input id="nick" placeholder="Choisis ton pseudo" maxlength="24" autocomplete="off"></label>
@@ -54,7 +64,7 @@ details{margin:12px 0;padding:13px;border:1px solid #e4ede8;border-radius:15px}s
 <details id="newRoom"><summary>＋ Nouveau groupe</summary><label>Nom du groupe<input id="groupName" maxlength="40" placeholder="Nom du groupe"></label><button id="create">Créer le groupe</button></details>
 <details id="joinRoom"><summary>Rejoindre avec une invitation</summary><label>Invitation<input id="invite" type="password" placeholder="Colle le code du groupe" autocomplete="off"></label><button id="join">Rejoindre</button></details>
 <small>Les invitations restent sur ce navigateur. Toute personne ayant le code peut lire et écrire dans le groupe. Les pseudos ne sont pas vérifiés.</small></section>
-<section hidden id="thread"><div id="tools"><button id="copy">Copier l’invitation</button><button id="forget">Oublier le groupe</button></div>
+<section hidden id="thread"><div id="tools"><div id="inviteBlock"><strong>Code privé du groupe</strong><code id="roomCode"></code></div><button id="copy">Copier</button><button id="forget">Oublier le groupe</button></div>
 <div id="feed" aria-live="polite"></div><form id="msg"><input id="line" required maxlength="1200" autocomplete="off" placeholder="Message" aria-label="Message"><button aria-label="Envoyer">➤</button></form></section><div id="err" role="status"></div></dialog>
 <script type="module">
 const el=id=>document.getElementById(id), d=el('chat'), err=el('err'),enc=new TextEncoder(),dec=new TextDecoder()
@@ -63,7 +73,7 @@ let saved={},active=null,epoch=0
 try{saved=JSON.parse(localStorage.getItem('notes.groups.v1')||'{}');el('nick').value=localStorage.getItem('notes.name')||''}catch{}
 function persist(){try{localStorage.setItem('notes.groups.v1',JSON.stringify(saved));localStorage.setItem('notes.name',el('nick').value.trim())}catch{err.textContent='Sauvegarde locale indisponible. Garde ton invitation.'}}
 function lobby(){
-active=null;epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Discussions';el('groups').hidden=true;el('newRoom').open=false;el('joinRoom').open=false
+active=null;el("roomCode").textContent="";epoch++;err.textContent='';el('thread').hidden=true;el('lobby').hidden=false;d.querySelector('h2').textContent='Discussions';el('groups').hidden=true;el('newRoom').open=false;el('joinRoom').open=false
 el('rooms').replaceChildren();el('feed').replaceChildren();el('invite').value='';el('line').value=''
 for(const [code,name] of Object.entries(saved)){let b=document.createElement('button');b.dataset.avatar=name.slice(0,2).toUpperCase();b.textContent=name;b.onclick=()=>openRoom(code,false,name);el('rooms').append(b)}
 }
@@ -85,7 +95,7 @@ let sender=crypto.randomUUID();try{const k='notes.sender.'+ticket;sender=localSt
 let a={key,ticket,nick,code,name,last:-1,sender}
 let rows=await rpc(a,create?'create':'read')
 if(epoch!==turn)return
-active=a;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value=''
+active=a;el("roomCode").textContent=code;err.textContent='';saved[code]=name;persist();el('groupName').value='';el('invite').value=''
 el('groups').hidden=false;el('lobby').hidden=true;el('thread').hidden=false;d.querySelector('h2').textContent=name
 await render(a,rows)
 }catch(e){if(epoch===turn)err.textContent=e.message}
